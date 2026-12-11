@@ -172,3 +172,11 @@ model Session {
 
   @@index([participantId])
 }
+
+// Estado de bloqueo del login del admin (único admin => una sola fila, id "admin").
+model AdminLogin {
+  id             String    @id
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  updatedAt      DateTime  @updatedAt
+}

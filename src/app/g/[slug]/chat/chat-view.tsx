@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Skeleton } from "@/components/skeleton";
 import type { ChatDTO, ChatRole } from "@/lib/chat-dto";
 import { fetchChat, sendMessage } from "./actions";
 
@@ -89,6 +90,9 @@ export function ChatView({
 
       {error && <p className="text-sm text-zinc-500">{error}</p>}
 
+      {/* Mientras llegan los mensajes (y no hay error), esqueleto con la forma del chat. */}
+      {!chat && !error && <ChatSkeleton />}
+
       {chat && (
         <div className="flex max-h-80 min-h-24 flex-col gap-2 overflow-y-auto" aria-live="polite">
           {chat.messages.length === 0 && (
@@ -137,5 +141,33 @@ export function ChatView({
       )}
       {chat?.readOnly && <p className="text-xs text-zinc-500">El juego terminó: el chat es de solo lectura.</p>}
     </section>
+  );
+}
+
+/** Burbujas grises alternadas + fila de escritura, con las mismas medidas que el chat real. */
+function ChatSkeleton() {
+  // [lado, ancho de la burbuja, ancho de la hora]
+  const bubbles: ["left" | "right", string, string][] = [
+    ["left", "w-3/5", "w-16"],
+    ["right", "w-2/5", "w-20"],
+    ["left", "w-4/5", "w-16"],
+    ["right", "w-1/2", "w-20"],
+  ];
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-3">
+      <span className="sr-only">Cargando mensajes…</span>
+      <div className="flex max-h-80 min-h-24 flex-col gap-3 overflow-hidden">
+        {bubbles.map(([side, width, timeWidth], i) => (
+          <div key={i} className={`flex flex-col gap-1 ${side === "right" ? "items-end" : "items-start"}`}>
+            <Skeleton className={`h-9 rounded-2xl ${width}`} />
+            <Skeleton className={`h-2.5 ${timeWidth}`} />
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Skeleton className="h-11 flex-1 rounded-lg" />
+        <Skeleton className="h-11 w-20 rounded-lg" />
+      </div>
+    </div>
   );
 }

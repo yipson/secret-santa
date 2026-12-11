@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { listRevealedAssignments } from "@/lib/game-service";
 import { getTutees, requireParticipant } from "@/lib/participant-session";
-import { Nav } from "../nav";
 
 // §8.5: en estado REVELADO todos ven la lista completa de asignaciones.
 // listRevealedAssignments devuelve null en cualquier otro estado, así que aunque
@@ -17,9 +16,7 @@ export default async function RevealedPage({ params }: PageProps<"/g/[slug]/reve
   const mine = new Set([me.id, ...tutees.map((t) => t.id)]);
 
   return (
-    <>
-      <Nav slug={slug} meId={me.id} active="revelacion" />
-      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-28 pt-6">
+      <main className="mx-auto flex max-w-md flex-col gap-4 px-4 py-6">
         <header>
           <p className="text-sm text-zinc-500">{me.game.name}</p>
           <h1 className="text-2xl font-semibold">¡Se reveló el juego! 🎁</h1>
@@ -54,6 +51,5 @@ export default async function RevealedPage({ params }: PageProps<"/g/[slug]/reve
           })}
         </ul>
       </main>
-    </>
   );
 }

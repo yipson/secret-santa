@@ -3,7 +3,7 @@
 import { db } from "@/lib/db";
 import { toChatDTO, type ChatDTO, type ChatRole } from "@/lib/chat-dto";
 import { notificationText } from "@/lib/notification-text";
-import { getTutees, requireActor, requireParticipant } from "@/lib/participant-session";
+import { requireActor } from "@/lib/participant-session";
 
 const MAX_BODY = 1000;
 
@@ -158,13 +158,4 @@ export async function markRead(slug: string, targetId: string, id: string): Prom
     data: { readAt: new Date() },
   });
   return { ok: true, data: null };
-}
-
-/** Total sin leer del usuario y de sus tutelados (para el contador de la barra). */
-export async function fetchUnreadTotal(slug: string): Promise<number> {
-  const me = await requireParticipant(slug);
-  const tutees = await getTutees(me.id);
-  return db.notification.count({
-    where: { participantId: { in: [me.id, ...tutees.map((t) => t.id)] }, readAt: null },
-  });
 }

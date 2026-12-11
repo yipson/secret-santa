@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { isAdmin } from "@/lib/admin-session";
+import { LinkPending } from "@/components/link-pending";
 import { STATE_LABEL } from "@/lib/game-rules";
 import { logout } from "./actions";
 import { btnGhost, LoginForm, NewGameForm } from "./forms";
@@ -42,8 +43,9 @@ export default async function AdminHome() {
               className="flex items-center justify-between rounded-xl border border-zinc-200 p-4 active:bg-zinc-50 dark:border-zinc-800 dark:active:bg-zinc-900"
             >
               <span className="font-medium">{g.name}</span>
-              <span className="text-sm text-zinc-500">
+              <span className="flex items-center text-sm text-zinc-500">
                 {STATE_LABEL[g.state]} · {g._count.participants} part.
+                <LinkPending />
               </span>
             </Link>
           </li>

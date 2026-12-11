@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { requireActor } from "@/lib/participant-session";
 import { NotificationsList } from "../../chat/notifications-list";
 import { ConversationPanel, parseRole } from "../../chat/conversation-panel";
-import { Nav } from "../../nav";
 import { ProfileForm } from "../../perfil/profile-form";
 import { RevealButtons } from "../../reveal-buttons";
 
@@ -19,9 +18,7 @@ export default async function TuteePage({
   const selected = parseRole((await searchParams).c);
 
   return (
-    <>
-      <Nav slug={slug} meId={me.id} active={`tutelado:${target.id}`} />
-      <main className="mx-auto flex max-w-md flex-col gap-6 px-4 pb-28 pt-6">
+      <main className="mx-auto flex max-w-md flex-col gap-6 px-4 py-6">
         <header>
           <p className="text-sm text-zinc-500">Estás gestionando a</p>
           <h1 className="text-2xl font-semibold">{target.displayName}</h1>
@@ -60,6 +57,5 @@ export default async function TuteePage({
           />
         </section>
       </main>
-    </>
   );
 }

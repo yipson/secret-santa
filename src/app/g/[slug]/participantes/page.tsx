@@ -1,7 +1,6 @@
 import { db } from "@/lib/db";
 import { requireParticipant } from "@/lib/participant-session";
 import { PROFILE_FIELDS } from "@/lib/profile";
-import { Nav } from "../nav";
 
 // §8.4: lista de todos los participantes (incluidos tutelados) con su perfil.
 // Nunca incluye asignaciones; la revelación completa llega en la fase 9.
@@ -25,9 +24,7 @@ export default async function ParticipantsPage({ params }: PageProps<"/g/[slug]/
   });
 
   return (
-    <>
-      <Nav slug={slug} meId={me.id} active="participantes" />
-      <main className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-28 pt-6">
+      <main className="mx-auto flex max-w-md flex-col gap-3 px-4 py-6">
         <h1 className="text-2xl font-semibold">Participantes ({people.length})</h1>
         <ul className="flex flex-col gap-3">
           {people.map((p) => {
@@ -65,6 +62,5 @@ export default async function ParticipantsPage({ params }: PageProps<"/g/[slug]/
           })}
         </ul>
       </main>
-    </>
   );
 }

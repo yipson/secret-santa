@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ChatRole } from "@/lib/chat-dto";
+import { LinkPending } from "@/components/link-pending";
 import { ChatView } from "./chat-view";
 
 const TITLES: Record<ChatRole, string> = {
@@ -56,11 +57,12 @@ export function ConversationPanel({
             role="tab"
             aria-selected={r === selected}
             scroll={false}
-            className={`rounded-md py-2 text-center text-sm font-medium ${
+            className={`flex items-center justify-center rounded-md py-2 text-center text-sm font-medium ${
               r === selected ? "bg-white shadow-sm dark:bg-zinc-800" : "text-zinc-500"
             }`}
           >
             {titleFor(r, tuteeName)}
+            <LinkPending />
           </Link>
         ))}
       </div>

@@ -1,7 +1,6 @@
 import { requireParticipant } from "@/lib/participant-session";
 import { logout } from "../actions";
 import { GameInfo } from "../game-info";
-import { Nav } from "../nav";
 import { RevealButtons } from "../reveal-buttons";
 import { ProfileForm } from "./profile-form";
 
@@ -10,9 +9,7 @@ export default async function ProfilePage({ params }: PageProps<"/g/[slug]/perfi
   const me = await requireParticipant(slug);
 
   return (
-    <>
-      <Nav slug={slug} meId={me.id} active="perfil" />
-      <main className="mx-auto flex max-w-md flex-col gap-5 px-4 pb-28 pt-6">
+      <main className="mx-auto flex max-w-md flex-col gap-5 px-4 py-6">
         <header>
           <p className="text-sm text-zinc-500">{me.game.name}</p>
           <h1 className="text-2xl font-semibold">Hola, {me.displayName}</h1>
@@ -43,6 +40,5 @@ export default async function ProfilePage({ params }: PageProps<"/g/[slug]/perfi
           </button>
         </form>
       </main>
-    </>
   );
 }

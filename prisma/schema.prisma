@@ -1,0 +1,174 @@
+// Esquema de datos de "Amigo Secreto" (ver especificacion-secret-santa.md §3).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GameState {
+  BORRADOR
+  ABIERTO
+  SORTEADO
+  REVELADO
+}
+
+enum AuthorRole {
+  GIVER
+  RECEIVER
+}
+
+enum NotificationType {
+  FRIEND_PROFILE_UPDATED
+  NEW_MESSAGE
+  DRAW_DONE
+  ASSIGNMENT_CHANGED
+  GAME_REVEALED
+}
+
+model Game {
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  name            String
+  state           GameState @default(BORRADOR)
+  discoveryDate   DateTime?
+  location        String?
+  giftBudget      String?
+  sweetsBudget    String?
+  sweetsFrequency String?
+  rules           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  participants Participant[]
+  restrictions Restriction[]
+  assignments  Assignment[]
+  messages     Message[]
+}
+
+model Participant {
+  id                String    @id @default(cuid())
+  gameId            String
+  displayName       String
+  // Nombre normalizado (minúsculas, sin tildes) para garantizar unicidad por juego.
+  nameKey           String
+  // null = nombre no reclamado. Nunca se guarda el PIN en claro.
+  pinHash           String?
+  failedPinAttempts Int       @default(0)
+  lockedUntil       DateTime?
+
+  // Perfil (§8.1) — todo opcional.
+  sweetsPreferred String?
+  giftInfo        String?
+  allergies       String?
+  sizes           String?
+  wishLinks       String[] @default([])
+  dislikes        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  tutorsOf      Tutorship[]    @relation("tutor")
+  tutoredBy     Tutorship[]    @relation("tutored")
+  sessions      Session[]
+  notifications Notification[]
+
+  @@unique([gameId, nameKey])
+  @@index([gameId])
+}
+
+model Tutorship {
+  id        String   @id @default(cuid())
+  tutorId   String
+  tutoredId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tutor   Participant @relation("tutor", fields: [tutorId], references: [id], onDelete: Cascade)
+  tutored Participant @relation("tutored", fields: [tutoredId], references: [id], onDelete: Cascade)
+
+  @@unique([tutorId, tutoredId])
+  @@index([tutoredId])
+}
+
+model Restriction {
+  id                  String   @id @default(cuid())
+  gameId              String
+  giverId             String
+  forbiddenReceiverId String
+  // true = creada automáticamente por una tutoría (§6); se borra con ella.
+  auto                Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, giverId, forbiddenReceiverId])
+}
+
+model Assignment {
+  id         String   @id @default(cuid())
+  gameId     String
+  giverId    String
+  receiverId String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  // Biyección: cada participante da a uno y recibe de uno.
+  @@unique([gameId, giverId])
+  @@unique([gameId, receiverId])
+}
+
+model Message {
+  id                  String     @id @default(cuid())
+  gameId              String
+  giverId             String
+  receiverId          String
+  authorRole          AuthorRole
+  // Quién lo escribió realmente (puede ser un tutor). Nunca se envía al receptor.
+  sentByParticipantId String
+  body                String
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([gameId, giverId, receiverId, createdAt])
+}
+
+model Notification {
+  id            String           @id @default(cuid())
+  participantId String
+  type          NotificationType
+  // Datos mínimos; nunca debe revelar la identidad de un dador.
+  payload       Json             @default("{}")
+  readAt        DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@index([participantId, readAt])
+}
+
+// Sesión de larga duración por participante y dispositivo (cookie httpOnly).
+// Se guarda el hash del token, no el token.
+model Session {
+  id            String   @id @default(cuid())
+  participantId String
+  tokenHash     String   @unique
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@index([participantId])
+}

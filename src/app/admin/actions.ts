@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { loginAdmin, logoutAdmin, requireAdmin } from "@/lib/admin-session";
+import { loginAdmin, logoutAdmin, missingAdminEnv, requireAdmin } from "@/lib/admin-session";
 import { canAdmin } from "@/lib/game-rules";
 import { normalizeName } from "@/lib/normalize";
 import {
@@ -46,7 +46,19 @@ function describeChange(result: ChangeResult, verb: "agregado" | "eliminado", co
 export async function login(_: FormState, formData: FormData): Promise<FormState> {
   const user = String(formData.get("user") ?? "");
   const password = String(formData.get("password") ?? "");
-  const res = await loginAdmin(user, password);
+
+  let res: Awaited<ReturnType<typeof loginAdmin>>;
+  try {
+    res = await loginAdmin(user, password);
+  } catch (e) {
+    // Un fallo interno (BD inaccesible, variable de entorno ausente…) no debe verse
+    // como un 500 en blanco: el detalle queda en los logs del servidor, sin secretos.
+    console.error("[admin-login] error interno:", {
+      missingEnv: missingAdminEnv(),
+      error: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
+    });
+    return { error: "Error del servidor al iniciar sesión. Revisa la configuración y los logs." };
+  }
   if (!res.ok) return { error: res.error };
   redirect("/admin");
 }

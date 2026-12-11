@@ -25,6 +25,13 @@ function safeEqual(a: string, b: string): boolean {
   return ba.length === bb.length && timingSafeEqual(ba, bb);
 }
 
+/** Nombres (nunca valores) de las variables de entorno del admin que faltan. */
+export function missingAdminEnv(): string[] {
+  return ["DATABASE_URL", "ADMIN_USER", "ADMIN_PASSWORD_HASH", "SESSION_SECRET"].filter(
+    (k) => !process.env[k],
+  );
+}
+
 export async function isAdmin(): Promise<boolean> {
   const raw = (await cookies()).get(COOKIE)?.value;
   if (!raw) return false;

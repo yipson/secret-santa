@@ -205,3 +205,28 @@ export function AddRestrictionForm({ gameId, options }: { gameId: string; option
     />
   );
 }
+
+/** Botón de sorteo/re-sorteo con confirmación opcional y mensaje de error/éxito. */
+export function DrawButton({
+  action,
+  label,
+  confirmMessage,
+}: {
+  action: () => Promise<FormState>;
+  label: string;
+  confirmMessage?: string;
+}) {
+  const [state, formAction, pending] = useActionState(() => action(), undefined);
+  return (
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        if (confirmMessage && !window.confirm(confirmMessage)) e.preventDefault();
+      }}
+      className="flex flex-col gap-2"
+    >
+      <button disabled={pending} className={btn}>{pending ? "Sorteando…" : label}</button>
+      <Msg state={state} />
+    </form>
+  );
+}

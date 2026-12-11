@@ -2,6 +2,7 @@ import { requireParticipant } from "@/lib/participant-session";
 import { logout } from "../actions";
 import { GameInfo } from "../game-info";
 import { Nav } from "../nav";
+import { RevealButtons } from "../reveal-buttons";
 import { ProfileForm } from "./profile-form";
 
 export default async function ProfilePage({ params }: PageProps<"/g/[slug]/perfil">) {
@@ -18,6 +19,10 @@ export default async function ProfilePage({ params }: PageProps<"/g/[slug]/perfi
         </header>
 
         <GameInfo game={me.game} />
+
+        {(me.game.state === "SORTEADO" || me.game.state === "REVELADO") && (
+          <RevealButtons slug={slug} targetId={me.id} who="" />
+        )}
 
         <ProfileForm
           slug={slug}

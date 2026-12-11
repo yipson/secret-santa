@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-session";
-import { canAdmin, STATE_LABEL } from "@/lib/game-rules";
+import { canAdmin, CONFIG, STATE_LABEL } from "@/lib/game-rules";
 import { deleteGame, openGame, removeParticipant, resetPin } from "../../actions";
+import { drawGame, redrawGame } from "../../draw-actions";
 import { removeRestriction, removeTutorship } from "../../tutor-actions";
 import {
   AddParticipantForm,
@@ -12,12 +13,15 @@ import {
   btn,
   ConfirmButton,
   CopyLink,
+  DrawButton,
   RenameForm,
 } from "../../forms";
 
-export default async function GamePage({ params }: PageProps<"/admin/games/[id]">) {
+export default async function GamePage({ params, searchParams }: PageProps<"/admin/games/[id]">) {
   await requireAdmin();
   const { id } = await params;
+  // Las asignaciones están ocultas salvo que el admin las pida (?asignaciones=1).
+  const showAssignments = (await searchParams).asignaciones === "1";
 
   const game = await db.game.findUnique({
     where: { id },
@@ -37,6 +41,10 @@ export default async function GamePage({ params }: PageProps<"/admin/games/[id]"
 
   const nameOf = new Map(game.participants.map((p) => [p.id, p.displayName]));
   const options = game.participants.map((p) => ({ id: p.id, name: p.displayName }));
+  const assignments =
+    showAssignments && (game.state === "SORTEADO" || game.state === "REVELADO")
+      ? await db.assignment.findMany({ where: { gameId: game.id } })
+      : [];
   const tutorships = await db.tutorship.findMany({
     where: { tutored: { gameId: game.id } },
     orderBy: { createdAt: "asc" },
@@ -106,6 +114,50 @@ export default async function GamePage({ params }: PageProps<"/admin/games/[id]"
           ))}
         </ul>
       </section>
+
+      {(canAdmin(game.state, "draw") || game.state === "SORTEADO" || game.state === "REVELADO") && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold">Sorteo</h2>
+          {canAdmin(game.state, "draw") && (
+            <>
+              <p className="text-sm text-zinc-500">
+                Participan todos, incluidos tutelados y quienes aún no reclaman su nombre. Mínimo{" "}
+                {CONFIG.minParticipantsToDraw}.
+              </p>
+              <DrawButton
+                action={drawGame.bind(null, game.id)}
+                label="Realizar sorteo"
+                confirmMessage="¿Realizar el sorteo? Después no podrás editar restricciones."
+              />
+            </>
+          )}
+          {game.state === "SORTEADO" && (
+            <DrawButton
+              action={redrawGame.bind(null, game.id)}
+              label="Re-sortear"
+              confirmMessage="¿Re-sortear? Se borran las asignaciones y los chats actuales, y todos recibirán una notificación."
+            />
+          )}
+          {(game.state === "SORTEADO" || game.state === "REVELADO") && (
+            <div className="flex flex-col gap-2">
+              <Link
+                href={showAssignments ? `/admin/games/${game.id}` : `/admin/games/${game.id}?asignaciones=1`}
+                className="self-start rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700"
+              >
+                {showAssignments ? "Ocultar asignaciones" : "Mostrar asignaciones"}
+              </Link>
+              {showAssignments && (
+                <ul className="flex flex-col gap-1 rounded-xl bg-zinc-100 p-3 text-sm dark:bg-zinc-900">
+                  {assignments
+                    .map((a) => `${nameOf.get(a.giverId)} → ${nameOf.get(a.receiverId)}`)
+                    .sort()
+                    .map((line) => <li key={line}>{line}</li>)}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Tutores</h2>

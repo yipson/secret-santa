@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireActor } from "@/lib/participant-session";
 import { Nav } from "../../nav";
 import { ProfileForm } from "../../perfil/profile-form";
+import { RevealButtons } from "../../reveal-buttons";
 
 // Pestaña del tutor para gestionar a su tutelado (§9). Los botones de revelar, el
 // chat y las notificaciones del tutelado se agregan en las fases 6 y 8.
@@ -18,6 +19,9 @@ export default async function TuteePage({ params }: PageProps<"/g/[slug]/tutelad
           <p className="text-sm text-zinc-500">Estás gestionando a</p>
           <h1 className="text-2xl font-semibold">{target.displayName}</h1>
         </header>
+        {(me.game.state === "SORTEADO" || me.game.state === "REVELADO") && (
+          <RevealButtons slug={slug} targetId={target.id} who={`de ${target.displayName}`} />
+        )}
         <ProfileForm
           slug={slug}
           targetId={target.id}

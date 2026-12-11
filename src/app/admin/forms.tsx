@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { addParticipant, createGame, login, renameParticipant, type FormState } from "./actions";
+import { addRestriction, addTutorship } from "./tutor-actions";
 
 const input =
   "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-base text-zinc-900 outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
@@ -137,5 +138,70 @@ export function ConfirmButton({
     >
       <button className={className}>{label}</button>
     </form>
+  );
+}
+
+type Option = { id: string; name: string };
+
+const select = input;
+
+/** Dos selects de participantes + botón; sirve para tutorías y restricciones. */
+function PairForm({
+  action,
+  options,
+  first,
+  second,
+  button,
+}: {
+  action: (prev: FormState, fd: FormData) => Promise<FormState>;
+  options: Option[];
+  first: { name: string; label: string };
+  second: { name: string; label: string };
+  button: string;
+}) {
+  const [state, formAction, pending] = useActionState(action, undefined);
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <label className="flex flex-col gap-1 text-sm">
+        {first.label}
+        <select name={first.name} required defaultValue="" className={select}>
+          <option value="" disabled>Elige…</option>
+          {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        {second.label}
+        <select name={second.name} required defaultValue="" className={select}>
+          <option value="" disabled>Elige…</option>
+          {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      </label>
+      <Msg state={state} />
+      <button disabled={pending} className={btn}>{button}</button>
+    </form>
+  );
+}
+
+export function AddTutorshipForm({ gameId, options }: { gameId: string; options: Option[] }) {
+  return (
+    <PairForm
+      action={addTutorship.bind(null, gameId)}
+      options={options}
+      first={{ name: "tutoredId", label: "Tutelado (no inicia sesión)" }}
+      second={{ name: "tutorId", label: "Tutor" }}
+      button="Asignar tutor"
+    />
+  );
+}
+
+export function AddRestrictionForm({ gameId, options }: { gameId: string; options: Option[] }) {
+  return (
+    <PairForm
+      action={addRestriction.bind(null, gameId)}
+      options={options}
+      first={{ name: "giverId", label: "Quien NO puede recibir a…" }}
+      second={{ name: "forbiddenReceiverId", label: "…esta persona" }}
+      button="Agregar restricción"
+    />
   );
 }

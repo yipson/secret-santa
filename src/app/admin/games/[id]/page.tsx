@@ -4,8 +4,11 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-session";
 import { canAdmin, STATE_LABEL } from "@/lib/game-rules";
 import { deleteGame, openGame, removeParticipant, resetPin } from "../../actions";
+import { removeRestriction, removeTutorship } from "../../tutor-actions";
 import {
   AddParticipantForm,
+  AddRestrictionForm,
+  AddTutorshipForm,
   btn,
   ConfirmButton,
   CopyLink,
@@ -23,11 +26,21 @@ export default async function GamePage({ params }: PageProps<"/admin/games/[id]"
         orderBy: { displayName: "asc" },
         include: { tutoredBy: true },
       },
+      restrictions: { orderBy: { createdAt: "asc" } },
     },
   });
   if (!game) notFound();
 
   const canEditPeople = canAdmin(game.state, "manageParticipants") && game.state !== "SORTEADO";
+  const canTutors = canAdmin(game.state, "manageTutors");
+  const canRestrict = canAdmin(game.state, "editRestrictions");
+
+  const nameOf = new Map(game.participants.map((p) => [p.id, p.displayName]));
+  const options = game.participants.map((p) => ({ id: p.id, name: p.displayName }));
+  const tutorships = await db.tutorship.findMany({
+    where: { tutored: { gameId: game.id } },
+    orderBy: { createdAt: "asc" },
+  });
 
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-6">
@@ -92,6 +105,60 @@ export default async function GamePage({ params }: PageProps<"/admin/games/[id]"
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Tutores</h2>
+        <p className="text-sm text-zinc-500">
+          Un tutelado (ej. un niño) no inicia sesión; sus tutores lo gestionan desde su perfil.
+        </p>
+        <ul className="flex flex-col gap-2">
+          {tutorships.length === 0 && <li className="text-sm text-zinc-500">Sin tutorías.</li>}
+          {tutorships.map((t) => (
+            <li key={t.id} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+              <span className="text-sm">
+                <strong>{nameOf.get(t.tutorId)}</strong> es tutor/a de <strong>{nameOf.get(t.tutoredId)}</strong>
+              </span>
+              {canTutors && (
+                <ConfirmButton
+                  action={removeTutorship.bind(null, t.id)}
+                  label="Quitar"
+                  message="¿Quitar esta tutoría? También se quita su restricción automática."
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+        {canTutors && game.participants.length >= 2 && <AddTutorshipForm gameId={game.id} options={options} />}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Restricciones</h2>
+        <p className="text-sm text-zinc-500">
+          «A ↛ B» significa que A no puede recibir a B como amigo secreto. Son de un solo sentido.
+        </p>
+        <ul className="flex flex-col gap-2">
+          {game.restrictions.length === 0 && <li className="text-sm text-zinc-500">Sin restricciones.</li>}
+          {game.restrictions.map((r) => (
+            <li key={r.id} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+              <span className="text-sm">
+                {nameOf.get(r.giverId)} ↛ {nameOf.get(r.forbiddenReceiverId)}
+                {r.auto && <em className="ml-2 text-xs text-zinc-500">(automática por tutoría)</em>}
+              </span>
+              {canRestrict && !r.auto && (
+                <ConfirmButton
+                  action={removeRestriction.bind(null, r.id)}
+                  label="Quitar"
+                  message="¿Quitar esta restricción?"
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+        {canRestrict && game.participants.length >= 2 && <AddRestrictionForm gameId={game.id} options={options} />}
+        {!canRestrict && (
+          <p className="text-sm text-zinc-500">Las restricciones ya no se pueden editar después del sorteo.</p>
+        )}
       </section>
 
       <section className="border-t border-zinc-200 pt-4 dark:border-zinc-800">

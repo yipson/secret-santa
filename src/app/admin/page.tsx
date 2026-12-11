@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { isAdmin } from "@/lib/admin-session";
+import { describeDatabaseUrl } from "@/lib/debug-env";
 import { STATE_LABEL } from "@/lib/game-rules";
 import { logout } from "./actions";
 import { btnGhost, LoginForm, NewGameForm } from "./forms";
@@ -8,6 +9,9 @@ import { btnGhost, LoginForm, NewGameForm } from "./forms";
 export const metadata = { title: "Admin · Amigo Secreto" };
 
 export default async function AdminHome() {
+  // TEMPORAL: se imprime en cada visita a /admin (ver src/lib/debug-env.ts).
+  console.log("[db-debug] /admin visitado", describeDatabaseUrl());
+
   if (!(await isAdmin())) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-4">

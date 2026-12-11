@@ -57,10 +57,11 @@ describe("toChatDTO — anonimato del dador (§10.2, caso §16.9)", () => {
     expect(asGiver.messages.map((m) => m.mine)).toEqual([true, false]);
   });
 
-  it("el dador sí ve el nombre del receptor, pero no los ids ni quién tecleó", () => {
+  it("el dador tampoco recibe el nombre de su amigo en el chat, ni ids ni quién tecleó", () => {
     const dto = toChatDTO({ ...base, viewerRole: "GIVER", state: "SORTEADO" });
-    expect(dto.counterpart).toBe("Nombre Del Receptor");
+    expect(dto.counterpart).toBeNull();
     const json = JSON.stringify(dto);
+    expect(json).not.toContain("Nombre Del Receptor");
     expect(json).not.toContain(TUTOR_ID);
     expect(json).not.toContain("sentBy");
   });
@@ -69,6 +70,7 @@ describe("toChatDTO — anonimato del dador (§10.2, caso §16.9)", () => {
     const dto = toChatDTO({ ...base, viewerRole: "RECEIVER", state: "REVELADO" });
     expect(dto.readOnly).toBe(true);
     expect(dto.counterpart).toBe(GIVER_NAME);
+    expect(toChatDTO({ ...base, viewerRole: "GIVER", state: "REVELADO" }).counterpart).toBe("Nombre Del Receptor");
     expect(dto.messages.map((m) => m.author)).toEqual([GIVER_NAME, "Nombre Del Receptor"]);
     // Ni siquiera revelado se exponen ids internos.
     expect(JSON.stringify(dto)).not.toContain(GIVER_ID);

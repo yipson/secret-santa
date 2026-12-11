@@ -26,7 +26,7 @@ export type ChatMessageDTO = {
 export type ChatDTO = {
   role: ChatRole;
   readOnly: boolean;
-  /** Nombre del otro lado: lo conoce el dador siempre; el receptor solo en REVELADO. */
+  /** Nombre del otro lado: solo en REVELADO; antes es siempre null (para ambos roles). */
   counterpart: string | null;
   messages: ChatMessageDTO[];
 };
@@ -46,9 +46,10 @@ export function toChatDTO(input: {
   const { viewerRole, state, rows, giverName, receiverName } = input;
   const revealed = state === "REVELADO";
 
-  let counterpart: string | null = null;
-  if (viewerRole === "GIVER") counterpart = receiverName; // el dador sabe a quién le escribe
-  else if (revealed) counterpart = giverName; // el receptor solo lo sabe al revelar
+  // El chat no muestra el nombre del otro lado mientras el juego sigue en curso
+  // (ni siquiera al dador: su amigo secreto lo ve con el botón de revelar, §8.2).
+  // Solo al revelar el juego aparecen los nombres de ambos.
+  const counterpart = revealed ? (viewerRole === "GIVER" ? receiverName : giverName) : null;
 
   return {
     role: viewerRole,

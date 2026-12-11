@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-session";
 import { canAdmin, CONFIG, STATE_LABEL } from "@/lib/game-rules";
-import { deleteGame, openGame, removeParticipant, resetPin } from "../../actions";
-import { drawGame, redrawGame } from "../../draw-actions";
+import { deleteGame, openGame, resetPin } from "../../actions";
+import { drawGame, redrawGame, revealGame } from "../../draw-actions";
 import { removeRestriction, removeTutorship } from "../../tutor-actions";
 import {
   AddParticipantForm,
@@ -14,6 +14,7 @@ import {
   ConfirmButton,
   CopyLink,
   DrawButton,
+  RemoveParticipantButton,
   RenameForm,
 } from "../../forms";
 
@@ -35,7 +36,7 @@ export default async function GamePage({ params, searchParams }: PageProps<"/adm
   });
   if (!game) notFound();
 
-  const canEditPeople = canAdmin(game.state, "manageParticipants") && game.state !== "SORTEADO";
+  const canEditPeople = canAdmin(game.state, "manageParticipants");
   const canTutors = canAdmin(game.state, "manageTutors");
   const canRestrict = canAdmin(game.state, "editRestrictions");
 
@@ -102,13 +103,7 @@ export default async function GamePage({ params, searchParams }: PageProps<"/adm
                     message={`¿Liberar el nombre de ${p.displayName}? Tendrá que crear un PIN nuevo.`}
                   />
                 )}
-                {canEditPeople && (
-                  <ConfirmButton
-                    action={removeParticipant.bind(null, p.id)}
-                    label="Eliminar"
-                    message={`¿Eliminar a ${p.displayName}?`}
-                  />
-                )}
+                {canEditPeople && <RemoveParticipantButton participantId={p.id} name={p.displayName} />}
               </div>
             </li>
           ))}
@@ -127,6 +122,7 @@ export default async function GamePage({ params, searchParams }: PageProps<"/adm
               <DrawButton
                 action={drawGame.bind(null, game.id)}
                 label="Realizar sorteo"
+                pendingLabel="Sorteando…"
                 confirmMessage="¿Realizar el sorteo? Después no podrás editar restricciones."
               />
             </>
@@ -135,8 +131,22 @@ export default async function GamePage({ params, searchParams }: PageProps<"/adm
             <DrawButton
               action={redrawGame.bind(null, game.id)}
               label="Re-sortear"
+              pendingLabel="Sorteando…"
               confirmMessage="¿Re-sortear? Se borran las asignaciones y los chats actuales, y todos recibirán una notificación."
             />
+          )}
+          {canAdmin(game.state, "reveal") && (
+            <DrawButton
+              action={revealGame.bind(null, game.id)}
+              label="Revelar todo"
+              pendingLabel="Revelando…"
+              confirmMessage="¿Revelar el juego? Todos verán todas las asignaciones y ya no habrá vuelta atrás."
+            />
+          )}
+          {game.state === "REVELADO" && (
+            <p className="rounded-lg bg-zinc-100 p-3 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+              El juego fue revelado: todos ven las asignaciones y el chat es de solo lectura.
+            </p>
           )}
           {(game.state === "SORTEADO" || game.state === "REVELADO") && (
             <div className="flex flex-col gap-2">

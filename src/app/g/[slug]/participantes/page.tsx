@@ -27,7 +27,7 @@ export default async function ParticipantsPage({ params }: PageProps<"/g/[slug]/
   return (
     <>
       <Nav slug={slug} meId={me.id} active="participantes" />
-      <main className="mx-auto flex max-w-md flex-col gap-3 px-4 py-6">
+      <main className="mx-auto flex max-w-md flex-col gap-3 px-4 pb-28 pt-6">
         <h1 className="text-2xl font-semibold">Participantes ({people.length})</h1>
         <ul className="flex flex-col gap-3">
           {people.map((p) => {

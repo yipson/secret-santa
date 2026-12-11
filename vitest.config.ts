@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // Las pruebas de integración usan la BD real: se ejecutan aparte (npm run test:integration).
+    exclude: process.env.INTEGRATION ? [] : ["**/*.integration.test.ts", "node_modules/**"],
   },
 });

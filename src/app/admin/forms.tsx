@@ -1,7 +1,16 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addParticipant, createGame, login, renameParticipant, type FormState } from "./actions";
+import {
+  addParticipant,
+  addParticipantWithRedraw,
+  createGame,
+  login,
+  removeParticipant,
+  removeParticipantWithRedraw,
+  renameParticipant,
+  type FormState,
+} from "./actions";
 import { addRestriction, addTutorship } from "./tutor-actions";
 
 const input =
@@ -53,14 +62,24 @@ export function NewGameForm() {
 
 export function AddParticipantForm({ gameId }: { gameId: string }) {
   const [state, action, pending] = useActionState(addParticipant.bind(null, gameId), undefined);
+  const redrawName = state?.confirmRedraw?.add;
   return (
-    <form action={action} className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <input key={state?.ok ?? "x"} name="name" placeholder="Nombre del participante" required className={input} />
-        <button disabled={pending} className={btn}>Agregar</button>
-      </div>
-      <Msg state={state} />
-    </form>
+    <div className="flex flex-col gap-2">
+      <form action={action} className="flex flex-col gap-2">
+        <div className="flex gap-2">
+          <input key={state?.ok ?? "x"} name="name" placeholder="Nombre del participante" required className={input} />
+          <button disabled={pending} className={btn}>Agregar</button>
+        </div>
+        <Msg state={state} />
+      </form>
+      {/* Fuera del <form>: los formularios no se pueden anidar. */}
+      {redrawName && (
+        <RedrawConfirm
+          run={() => addParticipantWithRedraw(gameId, redrawName)}
+          label={`Agregar a ${redrawName} y re-sortear a todos`}
+        />
+      )}
+    </div>
   );
 }
 
@@ -211,10 +230,12 @@ export function DrawButton({
   action,
   label,
   confirmMessage,
+  pendingLabel = "Procesando…",
 }: {
   action: () => Promise<FormState>;
   label: string;
   confirmMessage?: string;
+  pendingLabel?: string;
 }) {
   const [state, formAction, pending] = useActionState(() => action(), undefined);
   return (
@@ -225,8 +246,62 @@ export function DrawButton({
       }}
       className="flex flex-col gap-2"
     >
+      <button disabled={pending} className={btn}>{pending ? pendingLabel : label}</button>
+      <Msg state={state} />
+    </form>
+  );
+}
+
+/** Segundo paso cuando no hay reasignación mínima: re-sorteo completo con confirmación (§7.3). */
+function RedrawConfirm({ run, label }: { run: () => Promise<FormState>; label: string }) {
+  const [state, action, pending] = useActionState(() => run(), undefined);
+  if (state?.ok) return <Msg state={state} />;
+  return (
+    <form
+      action={action}
+      onSubmit={(e) => {
+        if (
+          !window.confirm(
+            "Se borrarán todas las asignaciones y los chats actuales, y todos recibirán una notificación. ¿Continuar?",
+          )
+        ) {
+          e.preventDefault();
+        }
+      }}
+      className="flex flex-col gap-2"
+    >
       <button disabled={pending} className={btn}>{pending ? "Sorteando…" : label}</button>
       <Msg state={state} />
     </form>
+  );
+}
+
+/** Eliminar participante: en un juego sorteado usa reasignación mínima y puede pedir re-sorteo. */
+export function RemoveParticipantButton({
+  participantId,
+  name,
+}: {
+  participantId: string;
+  name: string;
+}) {
+  const [state, action, pending] = useActionState(() => removeParticipant(participantId), undefined);
+  return (
+    <div className="flex flex-col gap-2">
+      <form
+        action={action}
+        onSubmit={(e) => {
+          if (!window.confirm(`¿Eliminar a ${name}?`)) e.preventDefault();
+        }}
+      >
+        <button disabled={pending} className={btnGhost}>Eliminar</button>
+      </form>
+      <Msg state={state} />
+      {state?.confirmRedraw?.remove && (
+        <RedrawConfirm
+          run={() => removeParticipantWithRedraw(participantId)}
+          label={`Eliminar a ${name} y re-sortear a todos`}
+        />
+      )}
+    </div>
   );
 }

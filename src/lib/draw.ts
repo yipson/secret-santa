@@ -8,7 +8,7 @@ export type Pairing = Map<string, string>;
 const MAX_STEPS_PER_ATTEMPT = 50_000;
 const MAX_ATTEMPTS = 20;
 
-function shuffle<T>(items: readonly T[], rng: Rng): T[] {
+export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
   const a = [...items];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));

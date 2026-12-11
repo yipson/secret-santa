@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-session";
 import { computeDraw, isValidPairing } from "@/lib/draw";
 import { CONFIG, canAdmin } from "@/lib/game-rules";
+import { revealGame as revealGameService } from "@/lib/game-service";
 import type { FormState } from "./actions";
 
 async function runDraw(gameId: string, mode: "draw" | "redraw"): Promise<FormState> {
@@ -65,4 +66,17 @@ export async function drawGame(gameId: string): Promise<FormState> {
 
 export async function redrawGame(gameId: string): Promise<FormState> {
   return runDraw(gameId, "redraw");
+}
+
+/** Día del descubrimiento (§4): todos podrán ver todas las asignaciones. */
+export async function revealGame(gameId: string): Promise<FormState> {
+  await requireAdmin();
+  const game = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+  if (!canAdmin(game.state, "reveal")) return { error: "Solo se puede revelar un juego Sorteado." };
+
+  const res = await revealGameService(gameId);
+  if (res.status === "badState") return { error: "El juego cambió de estado; recarga la página." };
+
+  revalidatePath(`/admin/games/${gameId}`);
+  return { ok: "¡Juego revelado! Todos pueden ver las asignaciones." };
 }

@@ -8,8 +8,38 @@ import { db } from "@/lib/db";
 import { loginAdmin, logoutAdmin, requireAdmin } from "@/lib/admin-session";
 import { canAdmin } from "@/lib/game-rules";
 import { normalizeName } from "@/lib/normalize";
+import {
+  addToDrawnGame,
+  removeFromDrawnGame,
+  removeFromUndrawnGame,
+  type ChangeResult,
+} from "@/lib/game-service";
 
-export type FormState = { error?: string; ok?: string } | undefined;
+/** `confirmRedraw`: no hay reasignación mínima; el admin puede aceptar un re-sorteo completo (§7.3). */
+export type FormState =
+  | { error?: string; ok?: string; confirmRedraw?: { add?: string; remove?: string } }
+  | undefined;
+
+/** Traduce el resultado del servicio a un mensaje para el admin. */
+function describeChange(result: ChangeResult, verb: "agregado" | "eliminado", confirm: { add?: string; remove?: string }): FormState {
+  switch (result.status) {
+    case "ok":
+      return {
+        ok:
+          result.mode === "minimal"
+            ? `Participante ${verb} con reasignación mínima (solo cambió el amigo secreto de quienes se avisó).`
+            : `Participante ${verb} y se realizó un re-sorteo completo.`,
+      };
+    case "needsRedraw":
+      return { error: "No existe una reasignación mínima posible con las restricciones actuales.", confirmRedraw: confirm };
+    case "impossible":
+      return { error: "No es posible sortear con las restricciones actuales." };
+    case "tooFew":
+      return { error: "Quedarían muy pocos participantes para mantener el sorteo." };
+    case "badState":
+      return { error: "El juego cambió de estado; recarga la página." };
+  }
+}
 
 // ───────── Sesión ─────────
 
@@ -62,21 +92,17 @@ export async function openGame(gameId: string) {
 
 const nameSchema = z.string().trim().min(1, "El nombre es obligatorio").max(80);
 
-export async function addParticipant(
+async function addParticipantImpl(
   gameId: string,
-  _: FormState,
-  formData: FormData,
+  rawName: unknown,
+  allowRedraw: boolean,
 ): Promise<FormState> {
   await requireAdmin();
   const game = await db.game.findUniqueOrThrow({ where: { id: gameId } });
   if (!canAdmin(game.state, "manageParticipants")) {
     return { error: "No se pueden agregar participantes en este estado." };
   }
-  // Agregar en SORTEADO requiere reasignación mínima (fase 7).
-  if (game.state === "SORTEADO") {
-    return { error: "Agregar participantes después del sorteo aún no está disponible." };
-  }
-  const parsed = nameSchema.safeParse(formData.get("name"));
+  const parsed = nameSchema.safeParse(rawName);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const nameKey = normalizeName(parsed.data);
@@ -85,9 +111,33 @@ export async function addParticipant(
   });
   if (exists) return { error: "Ya existe un participante con ese nombre." };
 
-  await db.participant.create({ data: { gameId, displayName: parsed.data, nameKey } });
+  let result: FormState;
+  if (game.state === "SORTEADO") {
+    // §7.3: reasignación mínima; si no existe, ofrece un re-sorteo completo.
+    result = describeChange(
+      await addToDrawnGame(gameId, parsed.data, nameKey, allowRedraw),
+      "agregado",
+      { add: parsed.data },
+    );
+  } else {
+    await db.participant.create({ data: { gameId, displayName: parsed.data, nameKey } });
+    result = { ok: "Participante agregado." };
+  }
   revalidatePath(`/admin/games/${gameId}`);
-  return { ok: "Participante agregado." };
+  return result;
+}
+
+export async function addParticipant(
+  gameId: string,
+  _: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return addParticipantImpl(gameId, formData.get("name"), false);
+}
+
+/** Tras confirmar: agrega al participante y re-sortea a todos. */
+export async function addParticipantWithRedraw(gameId: string, name: string): Promise<FormState> {
+  return addParticipantImpl(gameId, name, true);
 }
 
 export async function renameParticipant(
@@ -120,16 +170,36 @@ export async function renameParticipant(
   return { ok: "Nombre actualizado." };
 }
 
-export async function removeParticipant(participantId: string) {
+async function removeParticipantImpl(participantId: string, allowRedraw: boolean): Promise<FormState> {
   await requireAdmin();
   const p = await db.participant.findUniqueOrThrow({
     where: { id: participantId },
     include: { game: true },
   });
-  // Salir en SORTEADO requiere reasignación mínima (fase 7).
-  if (p.game.state === "SORTEADO" || !canAdmin(p.game.state, "manageParticipants")) return;
-  await db.participant.delete({ where: { id: p.id } });
+  if (!canAdmin(p.game.state, "manageParticipants")) {
+    return { error: "No se puede eliminar en este estado." };
+  }
+
+  let result: FormState;
+  if (p.game.state === "SORTEADO") {
+    result = describeChange(await removeFromDrawnGame(participantId, allowRedraw), "eliminado", {
+      remove: participantId,
+    });
+  } else {
+    await removeFromUndrawnGame(participantId);
+    result = { ok: "Participante eliminado." };
+  }
   revalidatePath(`/admin/games/${p.gameId}`);
+  return result;
+}
+
+export async function removeParticipant(participantId: string): Promise<FormState> {
+  return removeParticipantImpl(participantId, false);
+}
+
+/** Tras confirmar: elimina al participante y re-sortea a todos. */
+export async function removeParticipantWithRedraw(participantId: string): Promise<FormState> {
+  return removeParticipantImpl(participantId, true);
 }
 
 /** "Liberar nombre / resetear PIN" (§5.4): conserva perfil y asignación. */
